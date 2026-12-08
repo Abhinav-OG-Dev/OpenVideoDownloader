@@ -1,0 +1,66 @@
+name: Build Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Download FFmpeg binaries for bundling
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+          Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_temp"
+          Copy-Item "ffmpeg_temp\*\bin\ffmpeg.exe" -Destination "."
+          Copy-Item "ffmpeg_temp\*\bin\ffprobe.exe" -Destination "."
+          Remove-Item -Recurse -Force "ffmpeg.zip", "ffmpeg_temp"
+
+      - name: Build standalone app with PyInstaller
+        run: |
+          python -m PyInstaller --onedir --windowed --name "OpenVideoDownloader" --add-binary "ffmpeg.exe;." --add-binary "ffprobe.exe;." app.py
+
+      - name: Install Inno Setup and compile installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y
+          $iscc = @(
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $iscc = (Get-Command iscc.exe -ErrorAction Stop).Source
+          }
+          & $iscc "installer.iss"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenVideoDownloader-Windows-Setup
+          path: installer_output/OpenVideoDownloader_Setup.exe
+
+      - name: Publish GitHub Release (on version tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer_output/OpenVideoDownloader_Setup.exe
