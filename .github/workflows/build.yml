@@ -30,11 +30,11 @@ jobs:
       - name: Download FFmpeg binaries for bundling
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
-          Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_temp"
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "ffmpeg.zip"
+          Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_temp" -Force
           Copy-Item "ffmpeg_temp\*\bin\ffmpeg.exe" -Destination "."
           Copy-Item "ffmpeg_temp\*\bin\ffprobe.exe" -Destination "."
-          Remove-Item -Recurse -Force "ffmpeg.zip", "ffmpeg_temp"
+          Remove-Item "ffmpeg.zip", "ffmpeg_temp" -Recurse -Force
 
       - name: Build standalone app with PyInstaller
         run: |
